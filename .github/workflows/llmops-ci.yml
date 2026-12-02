@@ -1,0 +1,46 @@
+name: LLMOps CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths: ["llmops/**", "prompts/**", "data/handbook/**", "config/**", "eval/**", "tests/**"]
+  pull_request:
+
+jobs:
+  test-and-evaluate:
+    runs-on: ubuntu-latest
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+
+      - name: Data pipeline - rebuild handbook index
+        run: python -m llmops.ingest
+      - name: Generate versioned prompts
+        run: python -m llmops.prompts
+      - name: Unit tests (offline mock LLM)
+        run: LLMOPS_MOCK=1 pytest -q
+
+      - name: Offline eval gate (mock LLM, no cost)
+        run: LLMOPS_MOCK=1 python -m llmops.evaluate
+
+      - name: Live eval gate with Groq + LLM judge (main branch only)
+        if: github.ref == 'refs/heads/main' && env.GROQ_API_KEY != ''
+        run: python -m llmops.evaluate --judge
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: eval-report, path: eval/reports/latest.json }
+
+  build-image:
+    needs: test-and-evaluate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container
+        run: docker build -t christassist:${{ github.sha }} .
+      # Push to your registry and deploy (e.g. Azure Container Apps / AWS ECS / Render) here.

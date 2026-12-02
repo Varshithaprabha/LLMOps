@@ -1,0 +1,26 @@
+# Prompt registry: every prompt is versioned, has an owner and a changelog.
+# Prompts are code: changes go through PR review + the eval gate in CI.
+prompts:
+  v1:
+    file: prompts/system_prompt_v1.md
+    created: 2026-11-01
+    owner: llmops-team
+    status: deprecated
+    notes: Baseline prompt. Answers from context, minimal structure.
+  v2:
+    file: prompts/system_prompt_v2.md
+    created: 2026-11-11
+    owner: llmops-team
+    status: rollback
+    notes: >
+      Generated from the student handbook topic map. Adds citation rules, escalation
+      routing to the right office, safety/crisis handling, and tone guidance.
+  v3:
+    file: prompts/system_prompt_v3.md
+    created: 2026-11-11
+    owner: llmops-team
+    status: production
+    notes: >
+      Fixes from the first live Groq eval: exact citation format (no 【】 or "see section"),
+      copy times/limits exactly without reversing them (exam-02 said "enter 15 min before"),
+      and no steps or offices that the excerpts don't mention (att-03 invented "submit to HOD").

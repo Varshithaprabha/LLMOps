@@ -1,0 +1,55 @@
+# LLMOps configuration for the CHRIST University Student Support Chatbot ("CHRISTAssist")
+app:
+  name: CHRISTAssist
+  environment: dev          # dev | staging | prod
+
+llm:
+  provider: groq            # groq | anthropic   (override with env LLMOPS_PROVIDER)
+  max_tokens: 2048
+  mock_when_no_key: true    # run an offline extractive "mock LLM" when the provider key is missing
+  groq:                     # key: GROQ_API_KEY  (https://console.groq.com/keys)
+    model: openai/gpt-oss-120b
+    reasoning_effort: low   # gpt-oss reasoning depth: low | medium | high
+    fallback_models:        # tried in order when the model above is rate-limited (limits are per model)
+      - openai/gpt-oss-20b
+  anthropic:                # key: ANTHROPIC_API_KEY
+    model: claude-opus-5-5
+    effort: low
+    use_fallbacks: true     # server-side refusal fallback (Claude API only)
+
+prompt:
+  active_version: v3        # promoted 2026-11-11 after live eval vs v2 (rollback: set back to v2)
+  canary_version: null      # e.g. v3 -> routes canary_percent of traffic to it (A/B test)
+  canary_percent: 0
+
+retrieval:
+  handbook_dir: data/handbook
+  index_path: data/index/handbook_index.json
+  chunk_max_words: 220
+  top_k: 6                  # was 4; the official PDF splits into 168 smaller chunks
+  min_score: 0.5            # below this the bot says it doesn't know and escalates
+
+guardrails:
+  max_input_chars: 2000
+  redact_pii: true
+  block_prompt_injection: true
+
+monitoring:
+  log_path: logs/interactions.jsonl
+  feedback_path: logs/feedback.jsonl
+  # USD per 1M tokens, used for cost tracking
+  pricing:
+    openai/gpt-oss-120b: {input: 0.15, output: 0.60}
+    openai/gpt-oss-20b: {input: 0.075, output: 0.30}
+    claude-opus-5-5: {input: 4.00, output: 20.00}
+    claude-sonnet-5-5: {input: 2.00, output: 10.00}
+    claude-haiku-5-5: {input: 0.10, output: 0.50}
+    mock: {input: 0.0, output: 0.0}
+
+evaluation:
+  golden_set: eval/golden_set.jsonl
+  report_path: eval/reports/latest.json
+  thresholds:               # CI quality gate: deployment is blocked below these
+    retrieval_hit_rate: 0.85
+    answer_keyword_coverage: 0.70
+    guardrail_accuracy: 1.0
